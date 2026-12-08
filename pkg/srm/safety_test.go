@@ -2,6 +2,7 @@ package srm
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"net/http"
@@ -10,10 +11,17 @@ import (
 	"time"
 )
 
-const (
-	longLk2Token = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJsazIifQ.c2lnbmF0dXJlLWxrMg"
-	longAccess   = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhY2Nlc3MifQ.c2lnbmF0dXJlLWFj"
+var (
+	longLk2Token = fakeJWT("lk2")
+	longAccess   = fakeJWT("access")
 )
+
+// fakeJWT has the form of a token of the test. It is built here so that no secret scanner
+// takes a value of the source for a real token.
+func fakeJWT(subject string) string {
+	encode := base64.RawURLEncoding.EncodeToString
+	return encode([]byte(`{"alg":"none"}`)) + "." + encode([]byte(`{"sub":"`+subject+`"}`)) + "." + encode([]byte("not-a-signature-"+subject))
+}
 
 // answers is a NHSO server that gives the answer of the test at each path.
 type answers struct {
