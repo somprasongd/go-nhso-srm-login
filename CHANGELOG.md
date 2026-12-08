@@ -7,11 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Added
 
 - Installers for Windows, Debian/Ubuntu, RPM-based Linux and macOS, built by the
   packaging workflow from a release tag. The agent starts when the user logs in
-  and reads its settings from one file.
+  and reads its settings from one file. The macOS package is for Apple Silicon
+  and for Intel.
 
 - `--config` for a file with `NAME=value` lines, `--log` for an agent that runs
   without a window, and `--version`.
@@ -33,5 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Thai test page, an allowlist of the web pages that may connect, and the
   optional `token.txt` for the Hospital-OS module.
 
-[unreleased]: https://github.com/somprasongd/go-nhso-srm-login/compare/v0.1.0...HEAD
+[unreleased]: https://github.com/somprasongd/go-nhso-srm-login/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/somprasongd/go-nhso-srm-login/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/somprasongd/go-nhso-srm-login/releases/tag/v0.1.0
