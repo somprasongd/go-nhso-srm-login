@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"log"
 
 	"github.com/somprasongd/go-nhso-srm-login/pkg/srm"
@@ -38,7 +39,7 @@ func (s *session) Transmit(cmd []byte) ([]byte, error) {
 	return s.inserted.card.Transmit(cmd)
 }
 
-// login sends the PIN to the card only one time and clears it, see srm.Login.
-func (s *session) login(pin []byte, opts *srm.Options) (*srm.LoginResult, error) {
-	return srm.Login(s, s.inserted.atr, s.inserted.identity, pin, opts)
+// login sends the PIN to the card only one time and clears it, see srm.LoginContext.
+func (s *session) login(ctx context.Context, pin []byte, opts *srm.Options) (*srm.LoginResult, error) {
+	return srm.LoginContext(ctx, s, s.inserted.atr, s.inserted.identity, pin, opts)
 }

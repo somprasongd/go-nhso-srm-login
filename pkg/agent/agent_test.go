@@ -309,7 +309,7 @@ func TestLoginWhenNobodyServes(t *testing.T) {
 	// the queue is full, so it can not wait
 	ag = New()
 	for i := 0; i < cap(ag.login); i++ {
-		ag.login <- &loginRequest{cancel: make(chan struct{})}
+		ag.login <- &loginRequest{}
 	}
 	if _, err := ag.Login("123456"); err != srm.Busy {
 		t.Errorf("full queue error = %v, want %v", err, srm.Busy)
@@ -319,8 +319,9 @@ func TestLoginWhenNobodyServes(t *testing.T) {
 func TestServeSkippedRequests(t *testing.T) {
 	card := &fakeCard{activated: true}
 	// the web page stopped waiting before the request is served, so the PIN must not be sent
-	req := &loginRequest{pin: "123456", reply: make(chan loginAnswer, 1), cancel: make(chan struct{})}
-	close(req.cancel)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := &loginRequest{ctx: canceled, pin: "123456", reply: make(chan loginAnswer, 1)}
 	(&Agent{}).serveLogin(&insertedCard{card: card.open()}, req)
 
 	select {
@@ -333,8 +334,7 @@ func TestServeSkippedRequests(t *testing.T) {
 	}
 
 	// the card that can not be read answers the error, it does not login
-	req = &loginRequest{pin: "123456", reply: make(chan loginAnswer, 1), cancel: make(chan struct{})}
-	defer close(req.cancel)
+	req = &loginRequest{ctx: context.Background(), pin: "123456", reply: make(chan loginAnswer, 1)}
 	(&Agent{}).serveLogin(&insertedCard{readErr: srm.NoCard}, req)
 
 	answer := <-req.reply

@@ -1,5 +1,7 @@
 package model
 
+import "encoding/json"
+
 // Events between the web page and the agent.
 //
 // The agent broadcasts EventSrmCard, EventSrmRemoved and EventSrmError to every client.
@@ -37,4 +39,17 @@ type SrmError struct {
 	// such as pin_wrong, pin_blocked, card_not_activated, card_not_registered, no_card and server_error
 	Reason    string `json:"reason"`
 	TriesLeft int    `json:"tries_left,omitempty"`
+}
+
+// MarshalJSON keeps tries_left of the wrong PIN even when it is 0, the page must be able
+// to tell "no try left" from "not about the PIN".
+func (e SrmError) MarshalJSON() ([]byte, error) {
+	type plain SrmError
+	if e.Reason != "pin_wrong" {
+		return json.Marshal(plain(e))
+	}
+	return json.Marshal(struct {
+		plain
+		TriesLeft int `json:"tries_left"`
+	}{plain(e), e.TriesLeft})
 }

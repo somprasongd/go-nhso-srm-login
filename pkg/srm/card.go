@@ -20,6 +20,19 @@ var aidNhsoApplet = []byte{0xA0, 0x00, 0x00, 0x00, 0x84, 0x06, 0x00, 0x02}
 
 var pidPattern = regexp.MustCompile(`^\d{13}$`)
 
+// validPin keeps a text that can not be the PIN away from the card, which would count it as a try.
+func validPin(pin []byte) bool {
+	if len(pin) < 4 || len(pin) > 16 {
+		return false
+	}
+	for _, c := range pin {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // matchChunkSize is the maximum size of the random that send to the card each time
 const matchChunkSize = 0xA0
 
@@ -108,12 +121,19 @@ func verifyPin(c Channel, pin []byte, challenge []byte) error {
 	}
 	_, sw, err := send(c, append([]byte{0x80, 0x20, 0x00, 0x01, 0x20}, block...))
 	if err != nil {
+		// the error of the card layer may quote the command, which holds the PIN block
+		var e *Error
+		if errors.As(err, &e) {
+			clean := *e
+			clean.Err = nil
+			return &clean
+		}
 		return err
 	}
 	switch {
 	case sw == 0x9000:
 		return nil
-	case sw == 0x6300:
+	case sw == 0x6300, sw == 0x6983:
 		return &Error{Reason: ReasonPinBlocked, Message: "PIN ถูกบล็อก กรุณาติดต่อ สปสช."}
 	case sw>>8 == 0x63:
 		// 63 CX, X is the number of the remaining tries
