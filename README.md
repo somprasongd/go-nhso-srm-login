@@ -40,13 +40,20 @@ applet status and the challenge are tested with a real card. The PIN verificatio
 signature of the card and both NHSO servers are not, because the test card is not registered
 with NHSO. Test with a registered card and its own PIN before you rely on it.
 
-## Requirements
+## Installation
 
-- Go 1.27 or newer
-- A PC/SC card reader. Linux needs the PC/SC service:
-  `sudo apt install build-essential pkg-config libpcsclite-dev pcscd`
-- A registered card: the NHSO applet on the card must be activated by สปสช.
-  The agent reports `activated: false` for a card that is not.
+Download the package for your OS from
+[Releases](https://github.com/somprasongd/go-nhso-srm-login/releases): an installer for
+Windows, a `.deb` and an `.rpm` for Linux, and a `.pkg` for macOS. The agent has no window,
+it starts when the user logs in, and its settings are one file that allows the test page
+only until you add your web app. See [installation](docs/installation.md) for what the
+package does on each OS and how to change the settings.
+
+To run it from the source instead: Go 1.27 or newer, and a PC/SC card reader. Linux needs
+the PC/SC service: `sudo apt install build-essential pkg-config libpcsclite-dev pcscd`.
+
+A registered card: the NHSO applet on the card must be activated by สปสช. The agent
+reports `activated: false` for a card that is not.
 
 ## Build
 
@@ -54,14 +61,20 @@ with NHSO. Test with a registered card and its own PIN before you rely on it.
 go build -o bin/nhso-srm-login-agent ./cmd/agent
 ```
 
-Windows: `go build -o bin/nhso-srm-login-agent.exe ./cmd/agent`. `make build-win` does the same.
-Linux and macOS need cgo for PC/SC, so build on that system: `make build-linux`, `make build-mac`.
+Windows: `go build -o bin/nhso-srm-login-agent.exe ./cmd/agent`. Linux and macOS need cgo
+for PC/SC, so build on that system. `make build-linux`, `make build-mac` and `make build-win`
+set the version; `make build-win` builds the windowless binary the installer ships, while
+`go build` and `go run` give a window with the log.
 
 ## Run
 
 ```sh
 ./bin/nhso-srm-login-agent
+./bin/nhso-srm-login-agent --config agent.env --log agent.log
 ```
+
+`--config` reads the settings from a file with `NAME=value` lines and `--log` also writes
+the log to a file: both are what the packages use.
 
 Then open [localhost:9899](http://127.0.0.1:9899) for the test page and insert a card.
 The test page is Thai, it shows the card holder and a PIN field.

@@ -1,3 +1,8 @@
 /bin
+/dist
+/build
 
 *.log
+
+# macOS recreates this in any folder opened in Finder.
+.DS_Store

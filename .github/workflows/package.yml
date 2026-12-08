@@ -1,0 +1,153 @@
+# Packaging CI: the installers are built by GitHub Actions, one job per OS.
+# A pushed release tag attaches them to the GitHub release of that tag, which
+# the release workflow cuts by hand. A manual run keeps them as workflow
+# artifacts, to try the packaging before a release. It never cuts a release and
+# never runs tests: test.yml handles PR/main verification (AGENTS.md).
+
+name: package
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version of the files, without the v, such as 0.2.0
+        required: true
+        default: 0.0.0
+
+permissions:
+  contents: write
+
+env:
+  # v0.2.0 for a tag, the given version for a manual run
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Set the version
+        shell: bash
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      # pkg/transport/pcsc is a cgo binding; the runner needs the headers
+      # pkg-config points at.
+      - name: Install libpcsclite-dev
+        run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev pkg-config
+
+      - name: Build the agent
+        run: |
+          go build -trimpath -ldflags "-X main.version=$VERSION" -o ./bin/nhso-srm-login-agent.linux-amd64 ./cmd/agent
+          test "$(./bin/nhso-srm-login-agent.linux-amd64 --version)" = "$VERSION"
+
+      - name: Install nfpm
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.41.1
+
+      - name: Package .deb and .rpm
+        env:
+          NFPM_VERSION: ${{ env.VERSION }}
+        run: |
+          mkdir -p ./dist
+          NFPM_VERSION="$VERSION" "$(go env GOPATH)/bin/nfpm" package -p deb -f packaging/nfpm.yaml \
+            -t "./dist/nhso-srm-login-agent_${VERSION}_amd64.deb"
+          NFPM_VERSION="$VERSION" "$(go env GOPATH)/bin/nfpm" package -p rpm -f packaging/nfpm.yaml \
+            -t "./dist/nhso-srm-login-agent-${VERSION}.x86_64.rpm"
+
+      - name: Attach to the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" ./dist/* --clobber
+
+      - name: Keep as a workflow artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhso-srm-login-agent-linux
+          path: dist/*
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Use native Windows bindings
+        shell: bash
+        run: echo 'CGO_ENABLED=0' >> "$GITHUB_ENV"
+
+      - name: Set the version
+        shell: bash
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      # The agent starts at login and has no window, so it is built with the
+      # windowsgui flag. Bash waits for it and reads its answer to --version.
+      - name: Build the agent
+        shell: bash
+        run: |
+          go build -trimpath -ldflags "-H=windowsgui -X main.version=$VERSION" -o ./bin/nhso-srm-login-agent.windows-amd64.exe ./cmd/agent
+          test "$(./bin/nhso-srm-login-agent.windows-amd64.exe --version)" = "$VERSION"
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build the installer
+        shell: cmd
+        run: |
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=%VERSION% packaging\windows\installer.iss
+
+      - name: Attach to the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$env:GITHUB_REF_NAME" "./nhso-srm-login-setup-$env:VERSION.exe" --clobber
+        shell: pwsh
+
+      - name: Keep as a workflow artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhso-srm-login-setup-windows
+          path: nhso-srm-login-setup-*.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Set the version
+        shell: bash
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      # The package is not signed and notarized: there is no Apple Developer
+      # certificate in this repository.
+      - name: Build the package
+        run: VERSION="$VERSION" sh packaging/macos/build-pkg.sh
+
+      - name: Attach to the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" "build/nhso-srm-login-agent-$VERSION.pkg" --clobber
+
+      - name: Keep as a workflow artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhso-srm-login-agent-macos
+          path: build/*.pkg

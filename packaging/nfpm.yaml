@@ -1,0 +1,60 @@
+# One config for both the .deb and the .rpm, built by the packaging workflow
+# with `nfpm package -p deb|-p rpm -f packaging/nfpm.yaml`.
+#
+# The agent runs in the login session of the user, not as a system service: it
+# has to open the SRM portal in the web browser of the user. The package ships
+# a systemd user unit that every desktop session starts, so the agent has a
+# local session and pcscd lets it reach the reader without a polkit rule.
+name: nhso-srm-login-agent
+arch: amd64
+platform: linux
+version: ${NFPM_VERSION}
+section: utils
+priority: optional
+maintainer: Somprasong Damyos <somprasongd@gmail.com>
+description: |-
+  Logs in to the NHSO SRM portal with a Thai national ID card and gives the
+  token to web pages over WebSocket. Starts in the login session.
+homepage: https://github.com/somprasongd/go-nhso-srm-login
+license: Apache-2.0
+
+# Runtime names differ between Debian and RPM distributions.
+overrides:
+  deb:
+    depends:
+      - libpcsclite1
+      - pcscd
+  rpm:
+    depends:
+      - pcsc-lite-libs
+      - pcsc-lite
+
+contents:
+  - src: LICENSE
+    dst: /usr/share/doc/nhso-srm-login-agent/LICENSE
+  - src: NOTICE
+    dst: /usr/share/doc/nhso-srm-login-agent/NOTICE
+  - src: THIRD_PARTY_LICENSES.txt
+    dst: /usr/share/doc/nhso-srm-login-agent/THIRD_PARTY_LICENSES.txt
+  - src: ./bin/nhso-srm-login-agent.linux-amd64
+    dst: /usr/bin/nhso-srm-login-agent
+  - src: packaging/systemd/nhso-srm-login.service
+    dst: /usr/lib/systemd/user/nhso-srm-login.service
+  # Starts the agent in every desktop session, nobody has to enable it per user
+  - src: /usr/lib/systemd/user/nhso-srm-login.service
+    dst: /usr/lib/systemd/user/graphical-session.target.wants/nhso-srm-login.service
+    type: symlink
+  # The settings are not a secret, every user can read them. The file is kept
+  # on an upgrade.
+  - type: dir
+    dst: /etc/nhso-srm-login
+    file_info:
+      mode: 0755
+  - src: packaging/agent.env
+    dst: /etc/nhso-srm-login/agent.env
+    type: config
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: packaging/scripts/postinstall.sh
