@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NHSO SRM Login</title>
+    <style>
+      body {
+        font-family: Tahoma, sans-serif;
+        margin: 2rem;
+      }
+      label {
+        display: inline-block;
+        width: 10rem;
+      }
+      input,
+      button {
+        margin: 0.2rem 0.2rem 0.2rem 0;
+        padding: 0.2rem;
+      }
+      pre,
+      #srm-status {
+        padding: 0.4rem;
+        background: #f4f4f4;
+      }
+      #srm-status.error {
+        background: #ffd6d6;
+      }
+      #srm-status.ok {
+        background: #d9ffd6;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>NHSO SRM Login</h1>
+    <p id="srm-status">กำลังเชื่อมต่อกับ agent</p>
+    <div>
+      <label>เครื่องอ่านบัตร</label>
+      <span id="srm-reader">-</span>
+    </div>
+    <div>
+      <label>ผู้ถือบัตร</label>
+      <span id="srm-name">-</span>
+    </div>
+    <div>
+      <label>เลขประจำตัวประชาชน</label>
+      <span id="srm-pid">-</span>
+    </div>
+    <div>
+      <label for="srm-pin">PIN ของบัตร</label>
+      <input id="srm-pin" type="password" autocomplete="off" disabled />
+      <button id="srm-login" onclick="srmLogin()" disabled>ล็อกอิน</button>
+    </div>
+    <p>PIN ผิดครบ 3 ครั้งบัตรจะถูกบล็อก กดปุ่มเพียงครั้งเดียวต่อการกรอก PIN หนึ่งครั้ง</p>
+    <pre id="srm-result"></pre>
+
+    <script>
+      // Connect with WebSocket. The agent also supports socket.io v4 with the same events,
+      // such as io('http://127.0.0.1:9899').emit('srm-login', { pin: '123456' }).
+      const statusEl = document.getElementById('srm-status');
+      const readerEl = document.getElementById('srm-reader');
+      const nameEl = document.getElementById('srm-name');
+      const pidEl = document.getElementById('srm-pid');
+      const pinEl = document.getElementById('srm-pin');
+      const loginBtn = document.getElementById('srm-login');
+      const resultEl = document.getElementById('srm-result');
+      // the card that is inserted now, null when there is no card
+      let currentCard = null;
+
+      function showStatus(text, type) {
+        statusEl.className = type || '';
+        statusEl.textContent = text;
+      }
+
+      // enable the form when the card is inserted and can login
+      function refreshForm() {
+        const ready = !!currentCard && currentCard.activated;
+        pinEl.disabled = !ready;
+        loginBtn.disabled = !ready;
+        readerEl.textContent = currentCard ? currentCard.reader_name : '-';
+        nameEl.textContent = currentCard ? currentCard.full_name : '-';
+        pidEl.textContent = currentCard ? currentCard.pid : '-';
+      }
+
+      function srmLogin() {
+        loginBtn.disabled = true;
+        pinEl.disabled = true;
+        resultEl.textContent = '';
+        showStatus('กำลังล็อกอิน กรุณารอสักครู่');
+        conn.send(JSON.stringify({ event: 'srm-login', payload: { pin: pinEl.value } }));
+        pinEl.value = '';
+      }
+
+      let conn;
+      if (window['WebSocket']) {
+        conn = new WebSocket('ws://' + document.location.host + '/ws');
+        conn.onopen = function () {
+          showStatus('กรุณาเสียบบัตรประชาชน');
+        };
+        conn.onclose = function () {
+          currentCard = null;
+          refreshForm();
+          showStatus('เชื่อมต่อกับ agent ไม่ได้ กรุณาเปิด agent แล้วรีเฟรชหน้านี้', 'error');
+        };
+        conn.onmessage = function (evt) {
+          const msg = JSON.parse(evt.data);
+          console.log(msg);
+          const data = msg.payload || {};
+          switch (msg.event) {
+            case 'srm-card':
+              currentCard = data;
+              refreshForm();
+              if (data.activated) {
+                showStatus('กรุณากรอก PIN แล้วกดปุ่มล็อกอิน', 'ok');
+                pinEl.focus();
+              } else {
+                showStatus('บัตรใบนี้ยังไม่ลงทะเบียนใช้งานกับ สปสช. กรุณาติดต่อ สปสช.', 'error');
+              }
+              break;
+            case 'srm-removed':
+              currentCard = null;
+              refreshForm();
+              showStatus('กรุณาเสียบบัตรประชาชน');
+              break;
+            case 'srm-token':
+              refreshForm();
+              showStatus('ล็อกอินสำเร็จ', 'ok');
+              resultEl.textContent = JSON.stringify(data, null, '\t');
+              break;
+            case 'srm-error':
+              if (data.reason === 'no_card' || data.reason === 'agent_error') {
+                currentCard = null;
+              }
+              refreshForm();
+              showStatus(data.message, 'error');
+              break;
+          }
+        };
+      } else {
+        showStatus('เบราว์เซอร์นี้ไม่รองรับ WebSocket', 'error');
+      }
+    </script>
+  </body>
+</html>
