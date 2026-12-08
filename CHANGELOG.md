@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `agent.ReadCard` and `Card.Login`, the login with the card of one reader for a program that
+  watches the readers itself. It connects the card again after a reset.
+- `srm.LoginContext` and `Agent.LoginContext`, a login that can be canceled.
+- `srm.DefaultLk2BaseUrl` and `srm.DefaultPortalBaseUrl`.
+- The reasons `invalid_pin` and `canceled`.
+
+### Changed
+
+- The PIN must be 4 to 16 digits, any other text is refused before the card is asked.
+- `Agent.Login` runs one login at a time and answers `busy` to the others at once, so two
+  pages can not use two tries of the card with the same PIN.
+- `srm-error` of `pin_wrong` always has `tries_left`, also when it is 0.
+
+### Fixed
+
+- A JSON answer with a number or a boolean in it no longer fails, and it no longer gives a
+  successful login with an empty token.
+- An answer of the SRM Portal without an access token, such as an error text, is no longer
+  taken as the token.
+- The messages of the errors no longer quote the answers of NHSO with a token or a citizen id
+  in them, the wrapped errors no longer hold the URL of the request, and the error of the PIN
+  verification no longer holds the PIN block.
+- A login that the page stopped waiting for no longer continues to get a token.
+- The status word `6983` is `pin_blocked`.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

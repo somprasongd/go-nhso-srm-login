@@ -185,13 +185,15 @@ its login is still running is answered `busy` and never reaches the card.
 | Event | Payload | When |
 | --- | --- | --- |
 | `srm-token` | `pid`, `full_name`, `access_token`, `refresh_token` | The login is done. The token is for the SRM API, send it to your server yourself. |
-| `srm-error` | `message`, `reason`, `tries_left` | The login failed. |
+| `srm-error` | `message`, `reason`, `tries_left` | The login failed. `tries_left` is only of `pin_wrong`. |
 
 | reason | Meaning |
 | --- | --- |
 | `no_card` | There is no card in the reader, or the card in the reader is not the card holder that the page was told. |
 | `no_pin` | The PIN is empty. |
-| `busy` | Another login of the same page is still running, or the agent is busy. |
+| `invalid_pin` | The PIN is not 4 to 16 digits, it was not sent to the card. |
+| `busy` | Another login is running, from this page or another one. |
+| `canceled` | The program that embeds the login canceled it. |
 | `pin_wrong` | The PIN is wrong, `tries_left` is the number of the tries left before the card is blocked. |
 | `pin_blocked` | The card is blocked, contact สปสช. |
 | `card_not_activated` | The NHSO applet on the card is not activated, the PIN was not sent. |
@@ -214,16 +216,26 @@ import (
 )
 
 reader, err := smc.NewTransport() // PC/SC
-// ...
-card, err := reader.Connect(name) // after WaitCardPresent
-status, err := card.Status()
-identity, err := agent.ReadIdentity(card, status.Atr) // citizen id and full name
-result, err := srm.Login(card, status.Atr, identity, []byte(pin), srm.DefaultOptions())
+// ... after WaitCardPresent
+card, err := agent.ReadCard(reader, name) // the PIN is not sent
+// show card.Identity() and card.Activated(), then ask for the PIN
+opts := &srm.Options{Lk2BaseUrl: srm.DefaultLk2BaseUrl, PortalBaseUrl: srm.DefaultPortalBaseUrl}
+result, err := card.Login(ctx, []byte(pin), opts)
 // result.AccessToken, result.RefreshToken; err is *srm.Error with the Reason
 ```
 
-`srm.Login` sends the PIN to the card once and clears it. The message of an error never has
-the URL with the token, so it can be shown to the user.
+`agent.ReadCard` is for a program that watches the readers itself. It holds the card only while
+it sends a command, connects it again after a reset and never sends the PIN twice. The program
+must not read the card of that reader for other work while `ReadCard` or `Login` runs.
+`srm.LoginContext` is the login with any `Channel`, without the reconnect.
+
+The login sends the PIN to the card once and clears it. A result without an error always has
+the access token. The message of an error never has a token or a citizen id, so it can be shown
+to the user. When an answer of NHSO is not the expected one, the message names its fields
+without their values.
+
+`srm.Options` made like above does not open a web browser. Whether the SRM Portal gives the
+token without that step is not verified yet.
 
 go-thai-smartcard v6.3.0 is the first release with the `/v6` module path, so it is required as
 `github.com/somprasongd/go-thai-smartcard/v6`. Earlier tags, `v6.2.0` back to `v2.0.0`, can not be

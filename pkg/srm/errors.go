@@ -19,6 +19,8 @@ const (
 	ReasonTransport     Reason = "card_comm_error"
 	ReasonServer        Reason = "server_error"
 	ReasonTokenFile     Reason = "token_file_error"
+	ReasonInvalidPin    Reason = "invalid_pin"
+	ReasonCanceled      Reason = "canceled"
 )
 
 // Error is the error of the SRM login.
@@ -47,6 +49,11 @@ func cardError(format string, a ...interface{}) error {
 // error of the communication such as the card was removed, it is not the error of the card status
 func transportError(err error) error {
 	return &Error{Reason: ReasonTransport, Message: "การสื่อสารกับบัตรล้มเหลว กรุณาเสียบบัตรให้แน่นแล้วลองใหม่", Err: err}
+}
+
+// the caller stopped the login, err is the error of its context
+func canceledError(err error) error {
+	return &Error{Reason: ReasonCanceled, Message: "ยกเลิกการล็อกอินแล้ว", Err: err}
 }
 
 // NoCard is returned when login is requested but there is no card in the reader.

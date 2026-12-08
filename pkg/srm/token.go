@@ -1,9 +1,9 @@
 package srm
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -47,26 +47,46 @@ func ParseToken(raw string) (accessToken string, refreshToken string) {
 	return "", ""
 }
 
+// parseTokenJSON ignores the other fields, such as the number of seconds that the token lives.
 func parseTokenJSON(data string) (string, string) {
-	var object map[string]string
-	if err := json.Unmarshal([]byte(data), &object); err != nil {
-		return "", ""
-	}
 	accessToken := ""
 	for _, key := range []string{"access_token", "accessToken", "access-token"} {
-		if object[key] != "" {
-			accessToken = object[key]
+		if accessToken = stringField(data, key); accessToken != "" {
 			break
 		}
 	}
 	refreshToken := ""
 	for _, key := range []string{"refresh_token", "refreshToken", "refresh-token"} {
-		if object[key] != "" {
-			refreshToken = object[key]
+		if refreshToken = stringField(data, key); refreshToken != "" {
 			break
 		}
 	}
 	return accessToken, refreshToken
+}
+
+// the characters of a bearer token (RFC 6750)
+var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9._~+/=-]+$`)
+
+// hasAccessToken reports whether the answer of the SRM Portal really holds an access token.
+// ParseToken reads an answer without a key as the token itself, so any text such as an error
+// page would be a token: without a key only "ACCESS#REFRESH" and a JWT are accepted.
+func hasAccessToken(raw string) bool {
+	data := strings.TrimSpace(strings.ReplaceAll(raw, "\ufeff", ""))
+	if data == "" || strings.HasPrefix(data, "<") {
+		return false
+	}
+	accessToken, _ := ParseToken(data)
+	if !tokenPattern.MatchString(accessToken) {
+		return false
+	}
+	switch {
+	case strings.Contains(tokenKey(data), "access_token") || strings.Contains(tokenKey(data), "accesstoken"):
+		return true
+	case strings.Count(data, "#") == 1:
+		access, refresh := cut(data, "#")
+		return tokenPattern.MatchString(access) && tokenPattern.MatchString(refresh)
+	}
+	return strings.HasPrefix(data, "eyJ") && strings.Count(data, ".") == 2 && tokenPattern.MatchString(data)
 }
 
 // splitToken splits the answer by the line break, &, , and # then trims the quotes of each part.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"sync/atomic"
 	"time"
 
 	"github.com/somprasongd/go-nhso-srm-login/pkg/model"
@@ -32,6 +33,8 @@ type Agent struct {
 
 	// the login requests that wait for the inserted card
 	login chan *loginRequest
+	// a login is waiting or running
+	busy atomic.Bool
 }
 
 func New() *Agent {
