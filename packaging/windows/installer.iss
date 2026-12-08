@@ -28,6 +28,8 @@ OutputBaseFilename=nhso-srm-login-setup-{#AppVersion}
 Compression=lzma
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
+; the agent is a 64-bit program, so the installer stops on a 32-bit Windows
+ArchitecturesAllowed=x64compatible
 PrivilegesRequired=admin
 WizardStyle=modern
 
