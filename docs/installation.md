@@ -14,6 +14,9 @@ computer connected to the card reader.
 - **Debian/Ubuntu:** `sudo apt install ./nhso-srm-login-agent_<version>_amd64.deb`
 - **RPM-based Linux:** `sudo dnf install ./nhso-srm-login-agent-<version>.x86_64.rpm`
 
+The packages are for 64-bit computers: x64 on Windows and x86_64 on Linux. The macOS
+package has the agent for Apple Silicon and for Intel in one file.
+
 The packages are built by the packaging workflow from a release tag. They are not signed:
 
 - **Windows** shows “Windows protected your PC” (SmartScreen): choose *More info* > *Run

@@ -20,9 +20,11 @@ check:
 build-linux:
 	go build -trimpath -ldflags "-X main.version=$(VERSION)" -o ./bin/nhso-srm-login-agent.linux-amd64 ./cmd/agent
 
+# A Mac builds both of its processors. cgo stays on for the other one: a cross
+# build turns it off by default, and PC/SC needs it.
 build-mac:
-	go build -trimpath -ldflags "-X main.version=$(VERSION)" -o ./bin/nhso-srm-login-agent.darwin-amd64 ./cmd/agent
-	go build -trimpath -ldflags "-X main.version=$(VERSION)" -o ./bin/nhso-srm-login-agent.darwin-arm64 ./cmd/agent
+	CGO_ENABLED=1 GOARCH=amd64 go build -trimpath -ldflags "-X main.version=$(VERSION)" -o ./bin/nhso-srm-login-agent.darwin-amd64 ./cmd/agent
+	CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-X main.version=$(VERSION)" -o ./bin/nhso-srm-login-agent.darwin-arm64 ./cmd/agent
 
 # The same windowless binary the installer ships. For a window with the log,
 # run go run ./cmd/agent.
