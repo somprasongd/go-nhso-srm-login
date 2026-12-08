@@ -1,0 +1,14 @@
+[Unit]
+Description=NHSO SRM Login Agent
+Documentation=https://github.com/somprasongd/go-nhso-srm-login
+# It has to run in the login session, not as a system service: it opens the
+# SRM portal in the web browser of the user. The reader can come later, the
+# agent asks for it again.
+
+[Service]
+ExecStart=/usr/bin/nhso-srm-login-agent --config /etc/nhso-srm-login/agent.env
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=graphical-session.target
