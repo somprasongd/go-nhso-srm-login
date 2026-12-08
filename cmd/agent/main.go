@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -14,11 +16,45 @@ import (
 	"github.com/somprasongd/go-nhso-srm-login/pkg/util"
 )
 
+// version is the release without the v, written at build time with
+// -ldflags "-X main.version=<version>".
+var version = "dev"
+
 // readerRetryInterval is how long to wait before the card reader is asked again
 // after it failed, such as it is unplugged.
 const readerRetryInterval = 2 * time.Second
 
 func main() {
+	var (
+		showVersion = flag.Bool("version", false, "print the version and exit")
+		configFile  = flag.String("config", "", "file with NAME=value lines; a variable that is set in the environment keeps its value")
+		logFile     = flag.String("log", "", "also append the log to this file, for an agent that starts at login and has no window")
+	)
+	flag.Parse()
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
+	// a login entry is written once for every user, so the log can be in a directory of its own
+	*logFile = util.ExpandPath(*logFile)
+	*configFile = util.ExpandPath(*configFile)
+
+	// the log comes first, so that an error in the config file is in the log of an agent without a window
+	if *logFile != "" {
+		f, err := util.OpenLog(*logFile)
+		if err != nil {
+			log.Fatalf("log file: %v", err)
+		}
+		defer f.Close()
+		log.SetOutput(io.MultiWriter(os.Stderr, f))
+	}
+	if *configFile != "" {
+		if err := util.LoadEnvFile(*configFile); err != nil {
+			log.Fatalf("config file: %v", err)
+		}
+	}
+	log.Printf("nhso-srm-login-agent %s", version)
+
 	// 127.0.0.1 serves only this computer. 9898 is the port of go-thai-smartcard, both agents may be on the same machine
 	listen := util.GetEnv("SMC_AGENT_LISTEN", "127.0.0.1:9899")
 	origins := util.GetEnvList("SMC_ALLOWED_ORIGINS", ",")
