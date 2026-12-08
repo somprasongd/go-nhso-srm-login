@@ -18,9 +18,10 @@ mkdir -p build/pkgroot/usr/local/bin build/pkgroot/usr/local/share/doc/nhso-srm-
 cp LICENSE NOTICE THIRD_PARTY_LICENSES.txt packaging/agent.env build/pkgroot/usr/local/share/doc/nhso-srm-login/
 
 # One agent for Apple Silicon and for Intel: both are built on this Mac, the
-# system compiler makes the other processor too, and lipo joins them.
+# system compiler makes the other processor too, and lipo joins them. cgo is
+# on for the other processor by hand: a cross build turns it off by default.
 for arch in arm64 amd64; do
-    GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+    CGO_ENABLED=1 GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
         -o build/nhso-srm-login-agent.$arch ./cmd/agent
 done
 lipo -create build/nhso-srm-login-agent.arm64 build/nhso-srm-login-agent.amd64 \
