@@ -196,6 +196,7 @@ its login is still running is answered `busy` and never reaches the card.
 | `canceled` | The program that embeds the login canceled it. |
 | `pin_wrong` | The PIN is wrong, `tries_left` is the number of the tries left before the card is blocked. |
 | `pin_blocked` | The card is blocked, contact สปสช. |
+| `pin_rejected` | The card refused the PIN without telling how many tries are left: the PIN may be wrong or the card may be blocked. Do not send the PIN again, check with สปสช. first. |
 | `card_not_activated` | The NHSO applet on the card is not activated, the PIN was not sent. |
 | `card_not_registered` | NHSO does not know the citizen id with this card, the PIN was not sent. |
 | `card_error`, `card_comm_error` | The card answered wrong or was removed. |

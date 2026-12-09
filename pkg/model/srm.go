@@ -36,7 +36,7 @@ type SrmToken struct {
 // SrmError is the error of the agent, send with EventSrmError.
 type SrmError struct {
 	Message string `json:"message"`
-	// such as pin_wrong, pin_blocked, card_not_activated, card_not_registered, no_card and server_error
+	// such as pin_wrong, pin_blocked, pin_rejected, card_not_activated, card_not_registered, no_card and server_error
 	Reason    string `json:"reason"`
 	TriesLeft int    `json:"tries_left,omitempty"`
 }

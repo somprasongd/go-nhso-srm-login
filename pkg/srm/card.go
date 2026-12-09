@@ -114,12 +114,15 @@ func readChallenge(c Channel) ([]byte, error) {
 
 // verifyPin sends the PIN to the card only one time, the caller must not call it again with the same PIN
 // because the card will be locked after 3 wrong PINs.
+//
+// The command is 80 20 01 00 20 then the PIN block: the PIN id is in P1 and P2 is 0, as the NHSO
+// program sends it. A registered card answers 6300 to 80 20 00 01.
 func verifyPin(c Channel, pin []byte, challenge []byte) error {
 	block, err := PinBlock(pin, challenge)
 	if err != nil {
 		return &Error{Reason: ReasonCard, Message: "ไม่สามารถเข้ารหัส PIN ได้", Err: err}
 	}
-	_, sw, err := send(c, append([]byte{0x80, 0x20, 0x00, 0x01, 0x20}, block...))
+	_, sw, err := send(c, append([]byte{0x80, 0x20, 0x01, 0x00, 0x20}, block...))
 	if err != nil {
 		// the error of the card layer may quote the command, which holds the PIN block
 		var e *Error
@@ -133,8 +136,13 @@ func verifyPin(c Channel, pin []byte, challenge []byte) error {
 	switch {
 	case sw == 0x9000:
 		return nil
-	case sw == 0x6300, sw == 0x6983:
+	case sw == 0x6983:
 		return &Error{Reason: ReasonPinBlocked, Message: "PIN ถูกบล็อก กรุณาติดต่อ สปสช."}
+	case sw == 0x6300:
+		// the card does not tell how many tries are left, so it is not known whether the PIN is wrong or blocked
+		message := "บัตรปฏิเสธ PIN (SW=6300) อาจเป็นเพราะ PIN ไม่ถูกต้องหรือบัตรถูกบล็อก " +
+			"และไม่ทราบว่าเหลือโอกาสอีกกี่ครั้ง กรุณาอย่าลองซ้ำ ตรวจสอบกับ สปสช. ก่อน"
+		return &Error{Reason: ReasonPinRejected, Message: message}
 	case sw>>8 == 0x63:
 		// 63 CX, X is the number of the remaining tries
 		return &Error{Reason: ReasonPinWrong, Message: "PIN ไม่ถูกต้อง", TriesLeft: sw & 0x0F}

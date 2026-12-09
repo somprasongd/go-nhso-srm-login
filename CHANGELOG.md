@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The PIN id was sent in the wrong place of the VERIFY command, so a registered card
+  refused the PIN with `6300`. The command is now `80 20 01 00 20`, the same as the NHSO
+  program sends it. It has not been tried with a registered card yet.
+
+- `6300` is not reported as a blocked card anymore, because the card does not tell whether
+  the PIN is wrong or the card is blocked. The reason is now `pin_rejected`, the PIN must
+  not be sent again. A blocked card answers `6983`, which is `pin_blocked`.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
