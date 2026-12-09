@@ -217,7 +217,7 @@ type brokenAtVerify struct {
 
 func (c brokenAtVerify) Transmit(cmd []byte) ([]byte, error) {
 	if cmd[1] == 0x20 {
-		return nil, errors.New("transmit 8020000120deadbeef failed")
+		return nil, errors.New("transmit 8020010020deadbeef failed")
 	}
 	return c.simCard.Transmit(cmd)
 }
@@ -229,7 +229,7 @@ func TestErrorOfVerifyDoesNotQuoteThePinBlock(t *testing.T) {
 		t.Fatalf("error = %v, want %s", err, ReasonTransport)
 	}
 	for e := err; e != nil; e = errors.Unwrap(e) {
-		if strings.Contains(e.Error(), "8020000120") {
+		if strings.Contains(e.Error(), "8020010020") {
 			t.Errorf("the error quotes the command: %s", e.Error())
 		}
 	}

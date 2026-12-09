@@ -11,6 +11,7 @@ type Reason string
 const (
 	ReasonPinWrong      Reason = "pin_wrong"
 	ReasonPinBlocked    Reason = "pin_blocked"
+	ReasonPinRejected   Reason = "pin_rejected"
 	ReasonNotActivated  Reason = "card_not_activated"
 	ReasonNotRegistered Reason = "card_not_registered"
 	ReasonNoCard        Reason = "no_card"

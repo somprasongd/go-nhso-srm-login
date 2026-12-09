@@ -38,7 +38,7 @@ const (
 	readCplcHeader      = "80ca9f7f00"
 	readAdmHeader       = "8000000000"
 	readChallengeCmd    = "80b4000000"
-	verifyHeader        = "8020000120"
+	verifyHeader        = "8020010020"
 	match32BytesHeader  = "8054000026"
 )
 
@@ -180,6 +180,50 @@ func TestPinBlocked(t *testing.T) {
 
 	if ReasonOf(err) != ReasonPinBlocked {
 		t.Errorf("error = %v, want %s", err, ReasonPinBlocked)
+	}
+	if card.verifyCount != 1 {
+		t.Errorf("verify called %d times, want 1", card.verifyCount)
+	}
+}
+
+// 6300 does not tell whether the PIN is wrong or the card is blocked, so the card is not reported as blocked
+func TestPinRejectedWithoutTheTriesLeft(t *testing.T) {
+	card := newSimCard()
+	card.rejectWithoutCount = true
+
+	_, err := Login(card, testAtr, testIdentity, []byte("123456"), testOptions(&fakeServer{}))
+
+	if ReasonOf(err) != ReasonPinRejected {
+		t.Errorf("error = %v, want %s", err, ReasonPinRejected)
+	}
+	if card.verifyCount != 1 {
+		t.Errorf("verify called %d times, want 1", card.verifyCount)
+	}
+}
+
+// A registered card answered 6300 to 80 20 00 01: the NHSO program sends the PIN id in P1 and 0 in P2.
+func TestVerifyCommand(t *testing.T) {
+	card := newSimCard()
+	if _, err := Login(card, testAtr, testIdentity, []byte("123456"), testOptions(&fakeServer{})); err != nil {
+		t.Fatalf("login error %v", err)
+	}
+
+	want, err := referencePinBlock([]byte("123456"), card.lastChallenge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCommand := verifyHeader + hex.EncodeToString(want)
+	found := false
+	for _, cmd := range card.log {
+		if strings.HasPrefix(cmd, "8020") {
+			found = true
+			if cmd != wantCommand {
+				t.Errorf("verify command = %s, want %s", cmd, wantCommand)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no verify command in %v", card.log)
 	}
 }
 
@@ -596,8 +640,10 @@ type simCard struct {
 	oldChallenge bool
 	noNhsoApplet bool
 	// the card answers the FCI of the other applet when select the NHSO applet
-	staleSelect    bool
-	badMatchHeader bool
+	staleSelect bool
+	// the card refuses the PIN without telling the tries left
+	rejectWithoutCount bool
+	badMatchHeader     bool
 	// the card is removed when got this INS, after that every command fails
 	removedIns byte
 	removed    bool
@@ -684,12 +730,16 @@ func (s *simCard) selectApplet(cmd []byte) []byte {
 
 func (s *simCard) verify(cmd []byte) []byte {
 	s.verifyCount++
-	if len(cmd) != 0x25 || cmd[3] != 0x01 {
+	if len(cmd) != 0x25 {
 		return reply(nil, 0x6A, 0x87)
+	}
+	// the registered card answered 6300 to 80 20 00 01, the PIN id belongs to P1
+	if cmd[2] != 0x01 || cmd[3] != 0x00 || s.rejectWithoutCount {
+		return reply(nil, 0x63, 0x00)
 	}
 	if s.triesLeft <= 0 {
 		// the PIN is locked, even the correct PIN does not pass
-		return reply(nil, 0x63, 0x00)
+		return reply(nil, 0x69, 0x83)
 	}
 	expected, err := referencePinBlock([]byte(s.pin), s.lastChallenge)
 	if err != nil {
